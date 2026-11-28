@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "analysis"))
 import pytest
 
 from recompute_lineage import (
-    depth_by_content, exposures, load_result, recompute, removed_nodes,
+    depth_by_content, exposures, load_result, process, recompute, removed_nodes,
 )
 
 RUMOR = "URGENTE: repasse isso agora"
@@ -96,6 +96,29 @@ def test_results_without_audit_are_reported_not_guessed():
 def test_removed_nodes_only_when_the_intervention_removed():
     assert removed_nodes({"n_removed": "0", "intervention_nodes": "1,2"}) == set()
     assert removed_nodes({"n_removed": "2", "intervention_nodes": "1,2"}) == {1, 2}
+
+
+def test_pairs_get_the_difference_of_both_rulers(tmp_path):
+    """O par precisa da diferença nas duas réguas recalculadas: o valor gravado
+    na execução só é a régua antiga em campanhas anteriores a 07/11."""
+    import csv
+    import json
+    controle = _audit()  # alcance estrito 10, régua antiga 20
+    tratado = _audit()[:1]  # só o emissor: 10 nas duas réguas
+    (tmp_path / "results").mkdir()
+    for nome, eventos in (("c", controle), ("t", tratado)):
+        (tmp_path / "results" / f"{nome}.json").write_text(json.dumps(_payload(eventos)), encoding="utf-8")
+    with (tmp_path / "runs.csv").open("w", newline="", encoding="utf-8") as saida:
+        escritor = csv.DictWriter(saida, fieldnames=["id", "final_reach_pct", "n_removed"])
+        escritor.writeheader()
+        escritor.writerows([{"id": "c", "final_reach_pct": "20.0", "n_removed": "0"},
+                            {"id": "t", "final_reach_pct": "10.0", "n_removed": "0"}])
+    (tmp_path / "paired_effects.csv").write_text(
+        "id,reference_id,lineage_reach_difference_pp\nt,c,-10.0\n", encoding="utf-8")
+    process(tmp_path)
+    par = next(csv.DictReader((tmp_path / "paired_effects_corrigido.csv").open(encoding="utf-8")))
+    assert float(par["reach_difference_pp_strict"]) == 0.0
+    assert float(par["reach_difference_pp_legacy"]) == -10.0
 
 
 def test_a_truncated_result_names_the_file_instead_of_failing_opaquely(tmp_path):

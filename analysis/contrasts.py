@@ -24,7 +24,10 @@ from statistics import median
 from reach_tables import clustered_ci, cluster_totals
 
 CLUSTER = "seed_index"
-LEGACY = "lineage_reach_difference_pp"
+LEGACY = "reach_difference_pp_legacy"
+# Campanhas anteriores a 07/11 não têm a coluna recalculada, mas nelas o valor
+# gravado na execução era a própria régua antiga.
+LEGACY_RECORDED = "lineage_reach_difference_pp"
 STRICT = "reach_difference_pp_strict"
 
 FIELDS = ["familia", "condicao", "n", "descartados", "seeds",
@@ -74,7 +77,7 @@ def bonferroni_level(conditions: int, alpha: float = 0.05) -> float:
 def table(pairs: list[dict], level: float = 0.95) -> list[dict]:
     lines = []
     for (family, condition), group in sorted(groups(pairs).items()):
-        used = applied_only(family, group)
+        used = [{**p, LEGACY: p.get(LEGACY) or p[LEGACY_RECORDED]} for p in applied_only(family, group)]
         if not used:
             continue
         legacy_mean, _, legacy_low, legacy_high = effect(used, LEGACY, level)
