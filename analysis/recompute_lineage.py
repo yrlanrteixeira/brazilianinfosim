@@ -121,6 +121,9 @@ def process(folder: Path) -> dict:
         writer.writerows(recomputed)
 
     strict = {line[identifier]: line.get("reach_strict_pct") for line in recomputed}
+    # O valor gravado na execução só é a régua antiga em campanhas anteriores a
+    # 07/11; a diferença pela régua antiga também sai do recálculo.
+    legacy = {line[identifier]: line.get("reach_legacy_pct") for line in recomputed}
     source = folder / "paired_effects.csv"
     written = 0
     pairs = list(csv.DictReader(source.open(encoding="utf-8"))) if source.exists() else []
@@ -130,6 +133,9 @@ def process(folder: Path) -> dict:
         for pair in pairs:
             treated, control = strict.get(pair[identifier]), strict.get(pair["reference_id"])
             pair["reach_difference_pp_strict"] = (round(treated - control, 2)
+                                                  if None not in (treated, control) else "")
+            treated, control = legacy.get(pair[identifier]), legacy.get(pair["reference_id"])
+            pair["reach_difference_pp_legacy"] = (round(treated - control, 2)
                                                   if None not in (treated, control) else "")
         with (folder / "paired_effects_corrigido.csv").open("w", newline="", encoding="utf-8") as out:
             writer = csv.DictWriter(out, fieldnames=list(pairs[0].keys()))

@@ -26,6 +26,24 @@ def _pair(family="intervention", condition="remove_hubs_t0", seed="1",
             "intervention_applied": applied}
 
 
+# ── Qual coluna é a régua antiga ─────────────────────────────────────────
+
+def test_the_legacy_column_is_recomputed_when_the_recorded_value_is_strict():
+    """No código de 07/11 em diante o valor gravado na execução já é a régua
+    nova; a régua antiga tem de vir do recálculo da auditoria."""
+    pair = {**_pair(family="skeptics", condition="fraction_1", legacy=-4.0, strict=-4.0, applied="False"),
+            "reach_difference_pp_legacy": "12.0"}
+    line = table([pair, {**pair, "seed_index": "2"}])[0]
+    assert line["antigo_media"] == 12.0
+    assert line["estrito_media"] == -4.0
+
+
+def test_old_files_without_the_recomputed_column_use_the_recorded_value():
+    """Nas campanhas antigas o valor gravado era a própria régua antiga."""
+    line = table([_pair(legacy=-10.0, strict=0.0), _pair(seed="2", legacy=-10.0, strict=0.0)])[0]
+    assert line["antigo_media"] == -10.0
+
+
 # ── Filtro de tratamento aplicado ─────────────────────────────────────────
 
 def test_only_the_intervention_family_is_filtered_by_applied():
